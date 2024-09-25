@@ -139,13 +139,13 @@ class Module extends Module_Base {
 			return;
 		}
 
-		$response = Utils::get_api_client()->make_request(
+		$register_response = Utils::get_api_client()->make_request(
 			'POST',
 			'site/register'
 		);
 
-		if ( $response && ! is_wp_error( $response ) ) {
-			Data::set_subscription_id( $response->id );
+		if ( $register_response && ! is_wp_error( $register_response ) ) {
+			Data::set_subscription_id( $register_response->id );
 
 			$response = Utils::get_api_client()->make_request(
 				'POST',
@@ -158,8 +158,10 @@ class Module extends Module_Base {
 		}
 		if ( ! is_wp_error( $response ) ) {
 			update_option( self::SETTING_PREFIX . 'plan_data', $response );
+			update_option( self::SETTING_PREFIX . 'is_valid_plan_data', true );
 		} else {
 			error_log( esc_html( $response->get_error_message() ) );
+			update_option( self::SETTING_PREFIX . 'is_valid_plan_data', false );
 		}
 	}
 
@@ -267,6 +269,10 @@ class Module extends Module_Base {
 				'type'         => 'string',
 				'show_in_rest' => true,
 			],
+			'is_valid_plan_data' => [
+				'type' => 'boolean',
+				'show_in_rest' => true,
+			],
 		];
 
 		foreach ( $settings as $setting => $args ) {
@@ -283,13 +289,14 @@ class Module extends Module_Base {
 		$settings    = get_option( 'site_mailer_plan_data' );
 		$sender_in_used    = get_option( 'site_mailer_sender_email_prefix' );
 		$sender_mail = '';
+		$domain_verified = 'verified' === Settings::get( Settings::CUSTOM_DOMAIN_VERIFICATION_STATUS );
 
 		if ( ! empty( $settings ) && ! is_wp_error( $settings ) ) {
 			if ( ! empty( $settings->sender->sender_in_used ) ) {
 				$sender_mail = $settings->sender->sender_in_used;
 
 				$sender = explode( '@', $sender_mail );
-				if ( ! empty( $sender_in_used ) && $sender[0] !== $sender_in_used ) {
+				if ( $domain_verified && ! empty( $sender_in_used ) && $sender[0] !== $sender_in_used ) {
 					$sender_mail = $sender_in_used . '@' . $sender[1];
 				}
 			}
@@ -346,9 +353,30 @@ class Module extends Module_Base {
 
 		if ( ! is_wp_error( $response ) ) {
 			update_option( self::SETTING_PREFIX . 'plan_data', $response );
+			update_option( self::SETTING_PREFIX . 'is_valid_plan_data', true );
 		} else {
 			error_log( esc_html( $response->get_error_message() ) );
+			update_option( self::SETTING_PREFIX . 'is_valid_plan_data', false );
 		}
+	}
+
+	public static function clear_settings_cache() {
+		wp_cache_delete( self::SETTING_PREFIX . 'keep_log', 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'close_post_connect_modal', 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'plan_data', 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'sender_email_prefix', 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'from_name', 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'reply_to_email', 'option' );
+		wp_cache_delete( Settings::CUSTOM_DOMAIN_DNS_RECORDS, 'option' );
+		wp_cache_delete( Settings::CUSTOM_DOMAIN_VERIFICATION_STATUS, 'option' );
+		wp_cache_delete( Settings::CUSTOM_DOMAIN_VERIFICATION_RECORDS, 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'custom_domain_verification_start_time', 'option' );
+		wp_cache_delete( Config::APP_PREFIX . Data::SUBSCRIPTION_ID, 'option' );
+		wp_cache_delete( Config::APP_PREFIX . Data::ACCESS_TOKEN, 'option' );
+		wp_cache_delete( Config::APP_PREFIX . Data::CLIENT_ID, 'option' );
+		wp_cache_delete( Config::APP_PREFIX . Data::HOME_URL, 'option' );
+		wp_cache_delete( Config::APP_PREFIX . Data::OPTION_OWNER_USER_ID, 'option' );
+		wp_cache_delete( self::SETTING_PREFIX . 'is_valid_plan_data', 'option'  );
 	}
 
 	/**
@@ -357,6 +385,7 @@ class Module extends Module_Base {
 	 */
 	public static function get_plugin_settings(): array {
 		self::refresh_plan_data();
+		self::clear_settings_cache();
 
 		$default_plan_data = [
 			'plan'   => [
@@ -386,8 +415,9 @@ class Module extends Module_Base {
 			'settings'               => get_option( self::SETTING_PREFIX . 'plan_data', $default_plan_data ),
 			'customDomainDNSRecords' => Settings::get( Settings::CUSTOM_DOMAIN_DNS_RECORDS ),
 			'verificationStatus'     => Settings::get( Settings::CUSTOM_DOMAIN_VERIFICATION_STATUS ),
-			'verificationRecords'     => Settings::get( Settings::CUSTOM_DOMAIN_VERIFICATION_RECORDS ),
+			'verificationRecords'    => Settings::get( Settings::CUSTOM_DOMAIN_VERIFICATION_RECORDS ),
 			'verificationStartTime'  => get_option( self::SETTING_PREFIX . 'custom_domain_verification_start_time' ),
+			'isValidPlanData'		 => get_option( self::SETTING_PREFIX . 'is_valid_plan_data' ),
 		];
 	}
 
@@ -400,7 +430,7 @@ class Module extends Module_Base {
 		});
 
 		add_action( 'admin_menu', [ $this, 'register_page' ] );
-		add_action( 'in_admin_header' , [ $this, 'render_top_bar' ] );
+		add_action( 'in_admin_header', [ $this, 'render_top_bar' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_scripts' ] );
 		add_action( 'on_connect_' . Config::APP_PREFIX . '_connected', [ $this, 'on_connect' ] );
 		add_action( 'rest_api_init', [ $this, 'register_settings' ] );

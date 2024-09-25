@@ -1,28 +1,23 @@
 # Site Mailer – SMTP Replacement, Email API Deliverability & Email Log
 
 **Contributors:** elemntor \
-**Tags:** smtp, email, mail, wp_mail, deliverability \
+**Tags:** email, email log, SMTP, email API, sender \
 **Requires at least:** 6.3 \
-**Tested up to:** 6.5 \
+**Tested up to:** 6.6 \
 **Requires PHP:** 7.4 \
-**Stable tag:** 0.0.1 \
+**Stable tag:** 1.0.0 \
 **License:** GPL-3 \
 **License URI:** https://www.gnu.org/licenses/gpl-3.0.en.html
 
-    Effortlessly manage transactional emails with Site Mailer. High deliverability, logs and statistics, and no SMTP plugins needed.
+Effortlessly manage transactional emails with Site Mailer. High deliverability, logs and statistics, and no SMTP plugins needed.
 
 ## Description
 
 Has your WordPress site stopped sending emails? Are emails from your WordPress site landing in spam or not getting delivered? Are customers complaining about missing messages?
 
-With Site Mailer, you can say goodbye to email issues. Our easy-to-use tool ensures all emails reach their destination while providing you with a detailed email log to track and resend messages if needed.
+With **Site Mailer**, you can say goodbye to email issues. Our easy-to-use tool ensures all emails reach their destination while providing you with a detailed email log to track and resend messages if needed.
 
-Enhance your email management effortlessly. Site Mailer eliminates the need for complex SMTP plugins, providing a streamlined solution for reliable email deliverability. Troubleshoot and monitor with ease using our intuitive interface, so you never miss another email.
-
-This plugin requires a connection to an active Elementor account in order to identify the user and provide the user with the purchased service. This connection is triggered manually by the user via the plugin's settings panel.
-This plugin uses a 3rd party service operated by Elementor, which accepts Email information including but not limited to (from, to, cc,bcc addresses, email body, subject line and attachments). This flow is triggered automatically on every email sending process utilizing the native WordPress `wp_mail` function.
-
-* [Site Mailer](https://go.elementor.com/wp-repo-wp-dash-sm-product-page/) |  [Terms and Conditions](https://go.elementor.com/wp-repo-wp-dash-sm-term-and-conditions/)
+**Enhance your email management effortlessly**. Site Mailer eliminates the need for complex SMTP plugins, providing a streamlined solution for reliable email deliverability. Troubleshoot and monitor with ease using our intuitive interface, so you never miss another email.
 
 ## Key Features
 
@@ -64,27 +59,25 @@ Did an email fail to deliver? Easily resend it with a single click to ensure you
 
 == Benefits ==
 
-* No Integration Needed: Use Site Mailer without the need for additional plugins or integrations.
-* Troubleshooting: Efficiently troubleshoot and resend emails when necessary.
-* Spam Reduction: Our plugin will keep your emails out of the spam folder, ensuring that your important messages reach their intended recipients.
-* Built by the Elementor team: Leverage the trust and reliability of a solution developed by Elementor.
+* **No Integration Needed**: Use Site Mailer without the need for additional plugins or integrations.
+* **Troubleshooting**: Efficiently troubleshoot and resend emails when necessary.
+* **Spam Reduction**: Our plugin will keep your emails out of the spam folder, ensuring that your important messages reach their intended recipients.
+* **Built by the Elementor team**: Leverage the trust and reliability of a solution developed by Elementor.
 
 ## Get Started Today
 
-Transform your website’s email management with Site Mailer.
+**Transform your website’s email management with Site Mailer!**
+
 For more information about Site Mailer, visit our [official website](https://go.elementor.com/wp-repo-wp-dash-sm-product-page/).
 If you have any questions or need support, feel free to [contact us](https://go.elementor.com/wp-repo-wp-dash-sm-contact-us/) or visit our [help center](https://go.elementor.com/wp-repo-wp-dash-sm-help-center/).
+
+This plugin requires a connection to an active Elementor account in order to identify the user and provide the user with the purchased service. This connection is triggered manually by the user via the plugin's settings panel. Learn more our [terms and conditions](https://go.elementor.com/wp-repo-wp-dash-sm-term-and-conditions/).
+
+This plugin uses a 3rd party service operated by Elementor, which accepts Email information including but not limited to (from, to, cc,bcc addresses, email body, subject line and attachments). This flow is triggered automatically on every email sending process utilizing the native WordPress `wp_mail` function.
 
 ## Related Plugins
 
 [Image Optimizer](https://wordpress.org/plugins/image-optimization/): Superior image compression for faster, high-quality website performance.
-
-### RESOURCES AND SUPPORT
-
-* To learn more about Site Mailer, go to the Elementor [Help Center](https://go.elementor.com/wp-repo-wp-dash-sm-help-center/).
-* If you have any more questions or need support, simply [contact us](https://go.elementor.com/wp-repo-wp-dash-sm-contact-us/).
-* [Site Mailer Terms and Conditions](https://elementor.com/terms/site-mailer-terms-and-conditions/)
-* [Site Mailer Privacy Policy](https://elementor.com/terms/site-mailer-privacy-policy/)
 
 ## Installation
 
@@ -124,8 +117,29 @@ Yes, the Elementor team offers full support for Site Mailer questions. You can c
 
 ## Screenshots
 
+### 1. Dashboard – Email sending activity, including total emails sent, delivery and open rates, and failed emails.
+
+![Dashboard – Email sending activity, including total emails sent, delivery and open rates, and failed emails.](https://ps.w.org/site-mailer-–-smtp-replacement,-email-api-deliverability-&-email-log/assets/screenshot-1.png)
+
+### 2. Email setup complete in one click – Your site is now ready to send emails using a default sender.
+
+![Email setup complete in one click – Your site is now ready to send emails using a default sender.](https://ps.w.org/site-mailer-–-smtp-replacement,-email-api-deliverability-&-email-log/assets/screenshot-2.png)
+
+### 3. Settings- configure your sender details. You can add a custom domain, send test emails, and save content for future resends.
+
+![Settings- configure your sender details. You can add a custom domain, send test emails, and save content for future resends.](https://ps.w.org/site-mailer-–-smtp-replacement,-email-api-deliverability-&-email-log/assets/screenshot-3.png)
+
+### 4. Custom Domain Authentication Wizard - Guides you through adding a custom domain - 1.
+
+![Custom Domain Authentication Wizard - Guides you through adding a custom domain - 1.](https://ps.w.org/site-mailer-–-smtp-replacement,-email-api-deliverability-&-email-log/assets/screenshot-4.png)
+
+### 5. Custom Domain Authentication Wizard - Guides you through adding a custom domain - 2.
+
+![Custom Domain Authentication Wizard - Guides you through adding a custom domain - 2.](https://ps.w.org/site-mailer-–-smtp-replacement,-email-api-deliverability-&-email-log/assets/screenshot-5.png)
+
+
 ## Changelog
 
-### 0.01- 2024-16-09
+### 0.0.1- 2024-16-09
 
 * Initial release

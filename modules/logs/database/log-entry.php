@@ -77,7 +77,7 @@ class Log_Entry extends Entry {
 		return Logs_Table::select(
 			"COUNT(*) as total,
 				COUNT(CASE WHEN `status` = 'delivered' THEN 1 END) as delivered,
-				COUNT(CASE WHEN `status` = 'failed' THEN 1 END) as failed,
+				COUNT(CASE WHEN `status` IN ('failed', 'bounce', 'dropped') THEN 1 END) as failed,
 				COUNT(CASE WHEN `opened` = 1 THEN 1 END) as opened",
 			$where
 		);
