@@ -30,12 +30,6 @@ class Delete_Logs extends Route_Base {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 *
-	 * @query {
-	 *     require numeric 0 < $limit < 100
-	 *     require numeric $page
-	 *     string $orderBy
-	 *     string $order
-	 * }
 	 */
 	public function DELETE( WP_REST_Request $request ) {
 		try {

@@ -4,7 +4,7 @@ Tags: email, email log, SMTP, email API, sender
 Requires at least: 6.3
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-3
 License URI: https://www.gnu.org/licenses/gpl-3.0.en.html
 
@@ -48,6 +48,9 @@ Send a test email to confirm your site is properly configured for seamless trans
 
 = Resend Failed Emails =
 Did an email fail to deliver? Easily resend it with a single click to ensure your message reaches its intended recipient.
+
+= Suppression List =
+Enable easy unsubscribe options for your emails. Track and manage all unsubscribed recipients directly in the Suppressions tab.
 
  == Benefits ==
 
@@ -117,6 +120,14 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 5. Custom Domain Authentication Wizard - Guides you through adding a custom domain - 2.
 
 == Changelog ==
+= 1.2.0 2024-19-11 =
+* New: Added support for `List-Unsubscribe` headers
+* New: Added suppressions management interface
+* New: Added statuses for multiple recipients in email logs
+* Tweak: Some logs table UI corrections
+* Fix: Settings crashes when the "To" field is null in email logs
+
+
 = 1.1.0 2024-22-10 =
 * Tweak: Refactor settings module for easier maintenance.
 * Tweak: Only send if email is valid.

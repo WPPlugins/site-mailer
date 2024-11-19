@@ -3,14 +3,17 @@
 namespace SiteMailer\Modules\Mailer\Classes;
 
 use Exception;
-use Throwable;
 use SiteMailer\Classes\Database\Exceptions\Missing_Table_Exception;
+use SiteMailer\Classes\Logger;
 use SiteMailer\Classes\Services\Client;
 use SiteMailer\Modules\Logs\Database\Log_Entry;
 use SiteMailer\Modules\Logs\Database\Logs_Table;
 use SiteMailer\Modules\Mailer\Components\Rate_Limit_Retry;
-use SiteMailer\Modules\Settings\Module as Settings;
 use SiteMailer\Modules\Settings\Classes\Settings as SettingsModule;
+use SiteMailer\Modules\Settings\Module as Settings;
+use SiteMailer\Modules\Statuses\Database\Status_Entry;
+use SiteMailer\Modules\Statuses\Database\Statuses_Table;
+use Throwable;
 
 /**
  * The class is responsible for the send email to external service
@@ -20,23 +23,27 @@ class Mail_Handler {
 
 	const SERVICE_ENDPOINT = 'email-account/send';
 	const LOG_STATUSES = [
-		'pending' => 'pending',
-		'failed'  => 'failed',
-		'not_sent' => 'not sent',
-		'rate_limit' => 'rate limit',
-		'not_valid' => 'not valid',
+		'pending'      => 'pending',
+		'failed'       => 'failed',
+		'not_sent'     => 'not sent',
+		'rate_limit'   => 'rate limit',
+		'not_valid'    => 'not valid',
+		'unsubscribed' => 'unsubscribed',
 	];
 	const ERROR_MSG = [
 		'quota_exceeded' => 'Quota Status Guard Request Failed!: Quota exceeded',
-		'rate_limit' => 'Too many requests',
-		'empty_to_msg' => 'Email `To` or `message` empty',
+		'rate_limit'     => 'Too many requests',
+		'empty_to_msg'   => 'Email `To` or `message` empty',
+		'unsubscribed'   => 'All recipients from "To" list are unsubscribed',
 	];
 
 	private array $email;
+	private array $initial_email;
 	private string $log_id;
 	private array $attachments = [];
 	private string $source;
 	private string $type;
+	private array $unsubscribed = [];
 
 	/**
 	 * Get data from logs and try to send one more time
@@ -48,14 +55,11 @@ class Mail_Handler {
 	 */
 	public static function resend_mails( array $ids ): void {
 		$ids_int = array_map( 'absint', $ids );
-		$escaped = implode( ',', array_map(function( $item ) {
+		$escaped = implode( ',', array_map( function ( $item ) {
 			return Logs_Table::db()->prepare( '%d', $item );
-		}, $ids_int));
-		$where = '`id` IN (' . $escaped . ')';
-		$logs = Log_Entry::get_logs(
-			'`api_id`, `subject`, `message`, `to`, `headers`',
-			$where,
-		);
+		}, $ids_int ) );
+		$where   = Logs_Table::table_name() . '.id IN (' . $escaped . ')';
+		$logs    = Log_Entry::get_logs( $where );
 		// TODO: Discuss and add possibility to resend mails as array with one request
 		foreach ( $logs as $log ) {
 			$log->to      = json_decode( $log->to );
@@ -75,9 +79,9 @@ class Mail_Handler {
 	 */
 	public static function send_test_mail( string $address ): void {
 		$current_timestamp = current_time( 'mysql' );
-		$url = get_bloginfo( 'url' );
+		$url               = get_bloginfo( 'url' );
 		/* translators: %s is the timestamp */
-		$msg = '<!doctype html>
+		$msg     = '<!doctype html>
 				<html xmlns="http://www.w3.org/1999/xhtml" dir="ltr" lang="en-US">
 					<head>
 						<title>' . __( 'Site Mailer Email Test', 'site-mailer' ) . '</title>
@@ -90,8 +94,8 @@ class Mail_Handler {
 						<p style="padding: 4px 0">' . __( 'Timestamp: ', 'site-mailer' ) . $current_timestamp . '</p>
 					</body>
 				</html>';
-		$email = [
-			'to' => $address,
+		$email   = [
+			'to'      => $address,
 			'subject' => __( 'Site Mailer Email Test', 'site-mailer' ),
 			'message' => $msg,
 			'headers' => 'Content-Type: text/html',
@@ -101,16 +105,50 @@ class Mail_Handler {
 	}
 
 	/**
-	 * Add data from settings to email
-	 * @param array $email Array of the `wp_mail()` arguments.
+	 * Get unsubscribe endpoint
+	 *
+	 * @param $to string
+	 *
+	 * @return string
+	 */
+	private function get_unsubscribe_endpoint( string $to ): string {
+		$blog_id = get_current_blog_id();
+		$data    = Settings::get_unsubscribe_encryption_data();
+		$email   = openssl_encrypt( $to, $data['cipher'], $data['key'], 0, base64_decode( $data['iv'] ) );
+		$path    = 'site-mailer/v1/suppressions/unsubscribe/' . base64_encode( $email );
+
+		return get_rest_url( $blog_id, $path );
+	}
+
+	/**
+	 * Add data from settings to email, remove unsubscribed from list of recipients
 	 *
 	 * @return void
+	 * @throws Exception
 	 */
-	private function prepare_mail( array $email ) {
-		$this->email = array_merge([
+	private function prepare_data() {
+		$reply_to = Settings::get_sender_reply_email();
+
+		if ( SettingsModule::get( SettingsModule::UNSUBSCRIBE ) ) {
+			$unsubscribe = [];
+			if ( function_exists( 'openssl_encrypt' ) ) {
+				foreach ( $this->email['to'] as $item ) {
+					$unsubscribe[ $item ] = [
+						'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+						'List-Unsubscribe'      => '<mailto:' . $reply_to . '>, <' . $this->get_unsubscribe_endpoint( $item ) . '>',
+					];
+				}
+				$this->email['headers'][] = 'Unsubscribe: ' . wp_json_encode( $unsubscribe );
+			} else {
+				Logger::error( 'the openssl extension is not installed in the environment' );
+			}
+		}
+
+		$this->email['to'] = implode( ', ', $this->email['to'] );
+		$this->email       = array_merge( [
 			'from_name' => Settings::get_sender_from_name(),
-			'reply_to' => Settings::get_sender_reply_email(),
-		], $email);
+			'reply_to'  => $reply_to,
+		], $this->email );
 	}
 
 	/**
@@ -123,10 +161,11 @@ class Mail_Handler {
 	private function get_mail_attachments(): void {
 		if ( array_key_exists( 'attachments', $this->email ) && ! empty( $this->email['attachments'] ) ) {
 			foreach ( $this->email['attachments'] as $attachment ) {
-				$file                = file_get_contents( $attachment );
+				$file                = file_get_contents( $attachment ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reason: Using file_get_contents for get an file from instance.
 				$pathinfo            = pathinfo( $attachment );
 				$this->attachments[] = [
 					'file'     => base64_encode( $file ),
+					// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Reason: Encoding data for REST call.
 					'basename' => $pathinfo['basename'],
 					'type'     => mime_content_type( $attachment ),
 				];
@@ -139,20 +178,12 @@ class Mail_Handler {
 	 * @throws Throwable
 	 */
 	private function check_mail() {
-		$list = $this->email['to'];
-		$split_list = is_array( $list ) ? $list : explode( ',', $list );
-		$mail_list = [];
-
-		if ( $split_list ) {
-			foreach ( $split_list as $item ) {
-				$trimmed = trim( $item );
-				if ( filter_var( $trimmed, FILTER_VALIDATE_EMAIL ) ) {
-					$mail_list[] = $trimmed;
-				}
-			}
+		$data               = Mail_Validator::get_instance()->validate( $this->email );
+		$this->email        = $data['email'];
+		$this->unsubscribed = $data['unsubscribed'];
+		if ( empty( $this->email['to'] ) && empty( array_diff( $data['to'], $data['unsubscribed'] ) ) ) {
+			$this->error_handler( self::ERROR_MSG['unsubscribed'] );
 		}
-
-		$this->email['to'] = $mail_list;
 		if ( empty( $this->email['to'] ) || empty( $this->email['message'] ) ) {
 			$this->error_handler( self::ERROR_MSG['empty_to_msg'] );
 		}
@@ -160,34 +191,50 @@ class Mail_Handler {
 
 	/**
 	 * Create and save log entry
+	 *
 	 * @param string|null $status
 	 *
 	 * @return void
 	 * @throws Missing_Table_Exception
 	 */
 	private function write_log( string $status = null ) {
-		$keep_log = SettingsModule::get( SettingsModule::KEEP_LOG );
+		$keep_log    = SettingsModule::get( SettingsModule::KEEP_LOG );
 		$datetime_wp = current_time( 'mysql' );
+		$mail_list   = Mail_Validator::get_instance()->validate_for_log_status( $this->initial_email, $this->unsubscribed );
+
+		foreach ( $mail_list as $email => $item ) {
+			$status_item = new Status_Entry( [
+				'data' => [
+					Statuses_Table::LOG_ID     => $this->log_id,
+					Statuses_Table::EMAIL      => $email,
+					Statuses_Table::STATUS     => $item['status'] ?? $status ?? self::LOG_STATUSES['pending'],
+					Statuses_Table::TYPE       => $item['type'],
+					Statuses_Table::CREATED_AT => $datetime_wp,
+					Statuses_Table::UPDATED_AT => $datetime_wp,
+				],
+			]);
+			$status_item->create();
+		}
 
 		$required = [
-			Logs_Table::API_ID  => $this->log_id,
-			Logs_Table::SUBJECT => $this->email['subject'],
-			Logs_Table::TO      => wp_json_encode( $this->email['to'] ), // possible array of strings
-			Logs_Table::SOURCE  => $this->source,
-			Logs_Table::STATUS  => $status ?? self::LOG_STATUSES['pending'],
+			Logs_Table::API_ID     => $this->log_id,
+			Logs_Table::SUBJECT    => $this->email['subject'],
+			Logs_Table::TO         => wp_json_encode( $this->initial_email['to'] ), // possible array of strings
+			Logs_Table::HEADERS => wp_json_encode( $this->initial_email['headers'] ), // possible array of strings
+			Logs_Table::SOURCE     => $this->source,
 			Logs_Table::CREATED_AT => $datetime_wp,
 			Logs_Table::UPDATED_AT => $datetime_wp,
 		];
 		$on_keep  = $keep_log ? [
-			Logs_Table::HEADERS => wp_json_encode( $this->email['headers'] ), // possible array of strings
 			Logs_Table::MESSAGE => $this->email['message'],
 		] : [];
-		$log = new Log_Entry( [ 'data' => array_merge( $required, $on_keep ) ] );
+		$log      = new Log_Entry( [ 'data' => array_merge( $required, $on_keep ) ] );
 		$log->create();
 	}
 
 	/**
 	 * Handle send email error
+	 *
 	 * @param string $error
 	 *
 	 * @throws Missing_Table_Exception
@@ -204,6 +251,9 @@ class Mail_Handler {
 				break;
 			case self::ERROR_MSG['empty_to_msg']:
 				$status = self::LOG_STATUSES['not_valid'];
+				break;
+			case self::ERROR_MSG['unsubscribed']:
+				$status = self::LOG_STATUSES['unsubscribed'];
 				break;
 			default:
 				$status = self::LOG_STATUSES['failed'];
@@ -232,10 +282,10 @@ class Mail_Handler {
 				'attachments' => $this->attachments,
 				'from'        => Settings::get_sender_email(),
 				'custom_args' => [
-					'email_id'     => $this->log_id,
-					'source'       => $this->source,
-					'type'         => $this->type,
-					'status'       => self::LOG_STATUSES['pending'],
+					'email_id' => $this->log_id,
+					'source'   => $this->source,
+					'type'     => $this->type,
+					'status'   => self::LOG_STATUSES['pending'],
 				],
 			],
 			[],
@@ -258,11 +308,13 @@ class Mail_Handler {
 	 * @throws Throwable
 	 */
 	public function __construct( array $email, string $type, string $source = null ) {
-		$this->log_id = wp_generate_uuid4();
-		$this->source = $source ?? Caller_Source::get_caller_source();
-		$this->type = $type;
-		$this->prepare_mail( $email );
-		$this->get_mail_attachments();
+		$this->log_id        = wp_generate_uuid4();
+		$this->source        = $source ?? Caller_Source::get_caller_source();
+		$this->type          = $type;
+		$this->initial_email = $email;
+		$this->email         = $email;
 		$this->check_mail();
+		$this->prepare_data();
+		$this->get_mail_attachments();
 	}
 }
