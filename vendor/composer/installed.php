@@ -3,7 +3,7 @@
         'name' => 'elementor/site-mailer',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '03249033be8f39a20606c76107a173f98449c53a',
+        'reference' => 'd85f37ea8dee985a4cc75d5b72d4c15e14def525',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'elementor/site-mailer' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '03249033be8f39a20606c76107a173f98449c53a',
+            'reference' => 'd85f37ea8dee985a4cc75d5b72d4c15e14def525',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
